@@ -265,8 +265,247 @@ p_dot <- ggplot(dot_long, aes(x = nilai, y = provinsi, colour = indikator)) +
 p_dot
 ggsave("hasil_visualisasi_final/V3_dotplot_peringkat.png", p_dot,
        width = 11, height = 9.5, dpi = 300, bg = "white")
+# V4. Lima provinsi dengan akses sanitasi layak terendah
+# Urutan batang dan warna disesuaikan dengan gambar referensi.
+data_sanitasi_terendah <- dat |>
+  filter(!is.na(sanitasi)) |>
+  arrange(sanitasi, provinsi) |>
+  slice_head(n = 5) |>
+  mutate(provinsi_plot = factor(provinsi, levels = rev(provinsi)))
+
+p_v4_sanitasi_terendah <- ggplot(
+  data_sanitasi_terendah,
+  aes(x = sanitasi, y = provinsi_plot)
+) +
+  geom_col(fill = "#4166AA", width = 0.72) +
+  geom_text(
+    aes(label = paste0(sub("\\.?0+$", "", sprintf("%.2f", sanitasi)), "%")),
+    hjust = -0.12,
+    size = 3.5
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 100, by = 25),
+    expand = expansion(mult = c(0, 0.20))
+  ) +
+  labs(
+    title = "5 Provinsi dengan Akses Sanitasi Layak Terendah",
+    x = "Sanitasi Layak (%)",
+    y = "Provinsi"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", colour = "black"),
+    panel.grid.major.y = element_line(colour = "gray90"),
+    panel.grid.minor = element_line(colour = "gray94")
+  )
+
+p_v4_sanitasi_terendah
+
+ggsave(
+  "hasil_visualisasi_final/V4_5_provinsi_sanitasi_terendah.png",
+  p_v4_sanitasi_terendah,
+  width = 10, height = 9, dpi = 300, bg = "white"
+)
+
+# V5. Lima provinsi dengan persentase penduduk miskin tertinggi
+# Urutan batang dan warna disesuaikan dengan gambar referensi.
+data_kemiskinan_tertinggi <- dat |>
+  filter(!is.na(p0)) |>
+  arrange(desc(p0), provinsi) |>
+  slice_head(n = 5) |>
+  mutate(provinsi_plot = factor(provinsi, levels = rev(provinsi)))
+
+p_v5_kemiskinan_tertinggi <- ggplot(
+  data_kemiskinan_tertinggi,
+  aes(x = p0, y = provinsi_plot)
+) +
+  geom_col(fill = "#27773E", width = 0.72) +
+  geom_text(
+    aes(label = paste0(sub("\\.?0+$", "", sprintf("%.2f", p0)), "%")),
+    hjust = -0.12,
+    size = 3.5
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 100, by = 10),
+    expand = expansion(mult = c(0, 0.20))
+  ) +
+  labs(
+    title = "5 Provinsi dengan Penduduk Miskin Tertinggi",
+    x = "Penduduk Miskin (%)",
+    y = "Provinsi"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", colour = "black"),
+    panel.grid.major.y = element_line(colour = "gray90"),
+    panel.grid.minor = element_line(colour = "gray94")
+  )
+
+p_v5_kemiskinan_tertinggi
+
+ggsave(
+  "hasil_visualisasi_final/V5_5_provinsi_kemiskinan_tertinggi.png",
+  p_v5_kemiskinan_tertinggi,
+  width = 10, height = 9, dpi = 300, bg = "white"
+)
+
+# V6. Peta kombinasi kemiskinan dan sanitasi tidak layak
+# Sanitasi tidak layak = 100% - sanitasi layak.
+# Kelas rendah, sedang, dan tinggi dibagi menjadi tiga kelompok data.
+peta_bivariat_data <- peta_bps |>
+  mutate(
+    sanitasi_tidak_layak = 100 - sanitasi,
+    kelas_kemiskinan_num = dplyr::ntile(p0, 3),
+    kelas_sanitasi_num = dplyr::ntile(sanitasi_tidak_layak, 3),
+    kelas_kemiskinan = factor(
+      kelas_kemiskinan_num,
+      levels = 1:3,
+      labels = c("Rendah", "Sedang", "Tinggi")
+    ),
+    kelas_sanitasi = factor(
+      kelas_sanitasi_num,
+      levels = 1:3,
+      labels = c("Rendah", "Sedang", "Tinggi")
+    ),
+    kombinasi = paste(
+      as.character(kelas_sanitasi),
+      as.character(kelas_kemiskinan),
+      sep = " - "
+    )
+  )
+
+# Warna diambil dari warna kotak legenda pada gambar referensi.
+# Kolom = kemiskinan (Rendah-Sedang-Tinggi).
+# Baris = sanitasi tidak layak (Tinggi-Sedang-Rendah).
+warna_bivariat <- c(
+  "Tinggi - Rendah" = "#BE6AA0",
+  "Tinggi - Sedang" = "#A45A8A",
+  "Tinggi - Tinggi" = "#3B4893",
+  "Sedang - Rendah" = "#BDAED3",
+  "Sedang - Sedang" = "#9C99C8",
+  "Sedang - Tinggi" = "#6B83B4",
+  "Rendah - Rendah" = "#E8E8E8",
+  "Rendah - Sedang" = "#ACE5E4",
+  "Rendah - Tinggi" = "#5BC8C8"
+)
+
+# Peta utama.
+p_v6_peta_bivariat <- ggplot(peta_bivariat_data) +
+  geom_sf(
+    aes(fill = kombinasi),
+    colour = "white",
+    linewidth = 0.25
+  ) +
+  scale_fill_manual(values = warna_bivariat, drop = FALSE) +
+  labs(
+    title = "Kemiskinan dan Sanitasi Tidak Layak Menurut Provinsi",
+    subtitle = "Indonesia, Maret 2025"
+  ) +
+  tema_peta +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(size = 17, face = "bold", colour = "#26336B"),
+    plot.subtitle = element_text(size = 11, colour = "gray40"),
+    plot.margin = margin(12, 15, 0, 15)
+  )
+
+# Legenda matriks 3 x 3 seperti gambar referensi.
+legenda_bivariat_data <- tidyr::expand_grid(
+  kelas_kemiskinan = factor(
+    c("Rendah", "Sedang", "Tinggi"),
+    levels = c("Rendah", "Sedang", "Tinggi")
+  ),
+  kelas_sanitasi = factor(
+    c("Rendah", "Sedang", "Tinggi"),
+    levels = c("Rendah", "Sedang", "Tinggi")
+  )
+) |>
+  mutate(
+    kombinasi = paste(
+      as.character(kelas_sanitasi),
+      as.character(kelas_kemiskinan),
+      sep = " - "
+    )
+  )
+
+p_v6_legenda_bivariat <- ggplot(
+  legenda_bivariat_data,
+  aes(x = kelas_kemiskinan, y = kelas_sanitasi, fill = kombinasi)
+) +
+  geom_tile(colour = "white", linewidth = 1.5, width = 0.9, height = 0.9) +
+  scale_x_discrete(position = "top", drop = FALSE) +
+  scale_y_discrete(
+    limits = c("Rendah", "Sedang", "Tinggi"),
+    drop = FALSE
+  ) +
+  scale_fill_manual(values = warna_bivariat, drop = FALSE) +
+  coord_fixed() +
+  labs(
+    title = "Kombinasi Indikator",
+    x = "Kemiskinan",
+    y = "Sanitasi tidak layak"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    legend.position = "none",
+    panel.grid = element_blank(),
+    plot.title = element_text(face = "bold", hjust = 0.5, size = 10),
+    axis.title.x.top = element_text(face = "plain", size = 9, margin = margin(b = 2)),
+    axis.title.x.bottom = element_blank(),
+    axis.title.y = element_text(face = "plain", size = 9, margin = margin(r = 5)),
+    axis.text = element_text(size = 8, colour = "gray35"),
+    axis.ticks = element_blank(),
+    plot.margin = margin(0, 15, 12, 15)
+  )
+
+# Menggabungkan peta dan legenda matriks menjadi SATU tampilan.
+# Legenda 3 x 3 berada tepat di bawah peta, bukan ditampilkan sebagai grafik terpisah.
+file_peta_bivariat <- "hasil_visualisasi_final/V6_peta_kombinasi_kemiskinan_sanitasi.png"
+
+tampilkan_peta_bivariat <- function() {
+  grid::grid.newpage()
+
+  layout_peta_legenda <- grid::grid.layout(
+    nrow = 2,
+    ncol = 1,
+    heights = grid::unit(c(0.72, 0.28), "null")
+  )
+
+  grid::pushViewport(grid::viewport(layout = layout_peta_legenda))
+
+  # Bagian atas: peta Indonesia berwarna berdasarkan kombinasi dua indikator.
+  grid::pushViewport(grid::viewport(layout.pos.row = 1))
+  grid::grid.draw(ggplot2::ggplotGrob(p_v6_peta_bivariat))
+  grid::popViewport()
+
+  # Bagian bawah: satu legenda gabungan berbentuk matriks 3 x 3.
+  # Kolom = tingkat kemiskinan; baris = tingkat sanitasi tidak layak.
+  grid::pushViewport(grid::viewport(layout.pos.row = 2))
+  grid::grid.draw(ggplot2::ggplotGrob(p_v6_legenda_bivariat))
+  grid::popViewport()
+
+  grid::popViewport()
+}
+
+# Simpan satu gambar utuh (peta + legenda gabungan).
+png(
+  filename = file_peta_bivariat,
+  width = 1800,
+  height = 1620,
+  res = 180,
+  bg = "white"
+)
+tampilkan_peta_bivariat()
+dev.off()
+
+# Tampilkan SATU hasil gabungan di panel Plot RStudio.
+tampilkan_peta_bivariat()
+
+cat("\nTambahan visualisasi V4, V5, dan V6 selesai.\n")
+
 
 cat("\n== V1 / V3: P0 dan sanitasi ==\n")
+cat("Provinsi dengan sanitasi di bawah nasional (85,37%):", sum(dat$sanitasi < sanitasi_nasional), "dari 38\n")
 print(summary(dat$p0)); print(summary(dat$sanitasi))
 print(dat |> arrange(desc(p0)) |> select(provinsi, p0, sanitasi) |> head(7))
 print(dat |> arrange(p0) |> select(provinsi, p0, sanitasi) |> head(3))
@@ -280,7 +519,6 @@ cat("Regresi semua provinsi: b =", round(coef(m_all)[2], 3),
     " R2 =", round(summary(m_all)$r.squared, 3), "\n")
 
 cat("\nSelesai. Grafik tersimpan di folder hasil_visualisasi_final/\n")
-
 
 # TAMBAHAN ANALISIS STATISTIK
 # T1. Statistik deskriptif
